@@ -30,6 +30,7 @@ pub(crate) fn print(
                 display_options.syntax_highlight,
                 file_format,
                 display_options.background_color,
+                display_options.color_theme,
                 lhs_mps,
             ),
             apply_colors(
@@ -38,6 +39,7 @@ pub(crate) fn print(
                 display_options.syntax_highlight,
                 file_format,
                 display_options.background_color,
+                display_options.color_theme,
                 rhs_mps,
             ),
         )

@@ -9,7 +9,7 @@ use clap::{crate_authors, crate_description, value_parser, Arg, ArgAction, Comma
 use crossterm::tty::IsTty;
 use owo_colors::OwoColorize as _;
 
-use crate::display::style::{print_error, BackgroundColor};
+use crate::display::style::{print_error, BackgroundColor, ColorTheme};
 use crate::exit_codes::EXIT_BAD_ARGUMENTS;
 use crate::parse::guess_language::{language_override_from_name, LanguageOverride};
 use crate::version::VERSION;
@@ -35,6 +35,7 @@ pub(crate) enum ColorOutput {
 #[derive(Debug, Clone)]
 pub(crate) struct DisplayOptions {
     pub(crate) background_color: BackgroundColor,
+    pub(crate) color_theme: ColorTheme,
     pub(crate) use_color: bool,
     pub(crate) display_mode: DisplayMode,
     pub(crate) print_unchanged: bool,
@@ -51,6 +52,7 @@ impl Default for DisplayOptions {
     fn default() -> Self {
         Self {
             background_color: BackgroundColor::Dark,
+            color_theme: ColorTheme::Default,
             use_color: false,
             display_mode: DisplayMode::SideBySide,
             print_unchanged: true,
@@ -238,6 +240,15 @@ json: Output the results as a machine-readable JSON array with an element per fi
                 .default_value("dark")
                 .action(ArgAction::Set)
                 .help("Set the background brightness. Difftastic will prefer brighter colours on dark backgrounds.")
+        )
+        .arg(
+            Arg::new("theme").long("theme")
+                .value_name("THEME")
+                .env("DFT_THEME")
+                .value_parser(["default", "ansi"])
+                .default_value("default")
+                .action(ArgAction::Set)
+                .help("Set the color theme.")
         )
         .arg(
             Arg::new("syntax-highlight").long("syntax-highlight")
@@ -821,6 +832,16 @@ pub(crate) fn parse_args() -> Mode {
         _ => unreachable!("clap has already validated the values"),
     };
 
+    let color_theme = match matches
+        .get_one::<String>("theme")
+        .map(|s| s.as_str())
+        .expect("Always present as we've given clap a default")
+    {
+        "default" => ColorTheme::Default,
+        "ansi" => ColorTheme::Ansi,
+        _ => unreachable!("clap has already validated the values"),
+    };
+
     let syntax_highlight = matches
         .get_one::<String>("syntax-highlight")
         .map(|s| s.as_str())
@@ -948,6 +969,7 @@ pub(crate) fn parse_args() -> Mode {
         [path] => {
             let display_options = DisplayOptions {
                 background_color,
+                color_theme,
                 use_color,
                 print_unchanged,
                 tab_width,
@@ -1001,6 +1023,7 @@ pub(crate) fn parse_args() -> Mode {
 
     let display_options = DisplayOptions {
         background_color,
+        color_theme,
         use_color,
         print_unchanged,
         tab_width,

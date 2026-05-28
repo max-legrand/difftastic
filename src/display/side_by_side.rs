@@ -10,7 +10,7 @@ use crate::display::context::all_matched_lines_filled;
 use crate::display::hunks::{matched_lines_indexes_for_hunk, Hunk};
 use crate::display::style::{
     self, apply_colors, apply_line_number_color, color_positions, novel_style, replace_tabs,
-    split_and_apply, width_respecting_tabs, BackgroundColor,
+    split_and_apply, width_respecting_tabs, BackgroundColor, ColorTheme,
 };
 use crate::hash::{DftHashMap, DftHashSet};
 use crate::lines::{format_line_num, split_on_newlines};
@@ -101,7 +101,12 @@ fn display_single_column(
 
     let mut style = Style::new();
     if display_options.use_color {
-        style = novel_style(Style::new(), side, display_options.background_color);
+        style = novel_style(
+            Style::new(),
+            side,
+            display_options.background_color,
+            display_options.color_theme,
+        );
     }
 
     for (i, line) in src_lines.iter().enumerate() {
@@ -276,6 +281,7 @@ pub(crate) fn lines_with_novel(
 /// both syntax highlighting and added/removed content highlighting.
 fn highlight_positions(
     background: BackgroundColor,
+    theme: ColorTheme,
     syntax_highlight: bool,
     file_format: &FileFormat,
     lhs_mps: &[MatchedPos],
@@ -287,6 +293,7 @@ fn highlight_positions(
     let lhs_positions = color_positions(
         Side::Left,
         background,
+        theme,
         syntax_highlight,
         file_format,
         lhs_mps,
@@ -302,6 +309,7 @@ fn highlight_positions(
     let rhs_positions = color_positions(
         Side::Right,
         background,
+        theme,
         syntax_highlight,
         file_format,
         rhs_mps,
@@ -457,6 +465,7 @@ pub(crate) fn print(
                 display_options.syntax_highlight,
                 file_format,
                 display_options.background_color,
+                display_options.color_theme,
                 lhs_mps,
             ),
             apply_colors(
@@ -465,6 +474,7 @@ pub(crate) fn print(
                 display_options.syntax_highlight,
                 file_format,
                 display_options.background_color,
+                display_options.color_theme,
                 rhs_mps,
             ),
         )
@@ -533,6 +543,7 @@ pub(crate) fn print(
     let (lhs_highlights, rhs_highlights) = if display_options.use_color {
         highlight_positions(
             display_options.background_color,
+            display_options.color_theme,
             display_options.syntax_highlight,
             file_format,
             lhs_mps,

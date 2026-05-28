@@ -19,6 +19,12 @@ pub(crate) enum BackgroundColor {
     Light,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ColorTheme {
+    Default,
+    Ansi,
+}
+
 impl BackgroundColor {
     pub(crate) fn is_dark(self) -> bool {
         matches!(self, Self::Dark)
@@ -305,17 +311,25 @@ fn style_lines(lines: &[&str], styles: &[(SingleLineSpan, Style)]) -> Vec<String
     styled_lines
 }
 
-pub(crate) fn novel_style(style: Style, side: Side, background: BackgroundColor) -> Style {
-    if background.is_dark() {
-        match side {
-            Side::Left => style.bright_red(),
-            Side::Right => style.bright_green(),
-        }
-    } else {
-        match side {
+pub(crate) fn novel_style(
+    style: Style,
+    side: Side,
+    background: BackgroundColor,
+    theme: ColorTheme,
+) -> Style {
+    match theme {
+        ColorTheme::Ansi => match side {
             Side::Left => style.red(),
             Side::Right => style.green(),
-        }
+        },
+        ColorTheme::Default if background.is_dark() => match side {
+            Side::Left => style.bright_red(),
+            Side::Right => style.bright_green(),
+        },
+        ColorTheme::Default => match side {
+            Side::Left => style.red(),
+            Side::Right => style.green(),
+        },
     }
 }
 
@@ -364,6 +378,7 @@ fn merge_adjacent(items: &[(SingleLineSpan, Style)]) -> Vec<(SingleLineSpan, Sty
 pub(crate) fn color_positions(
     side: Side,
     background: BackgroundColor,
+    theme: ColorTheme,
     syntax_highlight: bool,
     file_format: &FileFormat,
     mps: &[MatchedPos],
@@ -377,7 +392,9 @@ pub(crate) fn color_positions(
                     if let TokenKind::Atom(atom_kind) = highlight {
                         match atom_kind {
                             AtomKind::String(StringKind::StringLiteral) => {
-                                style = if background.is_dark() {
+                                style = if background.is_dark()
+                                    && matches!(theme, ColorTheme::Default)
+                                {
                                     style.bright_magenta()
                                 } else {
                                     style.magenta()
@@ -386,7 +403,9 @@ pub(crate) fn color_positions(
                             AtomKind::String(StringKind::Text) => {}
                             AtomKind::Comment => {
                                 style = style.italic();
-                                style = if background.is_dark() {
+                                style = if background.is_dark()
+                                    && matches!(theme, ColorTheme::Default)
+                                {
                                     style.bright_blue()
                                 } else {
                                     style.blue()
@@ -402,7 +421,7 @@ pub(crate) fn color_positions(
                 }
             }
             MatchKind::Novel { highlight, .. } => {
-                style = novel_style(style, side, background);
+                style = novel_style(style, side, background, theme);
                 if syntax_highlight
                     && matches!(
                         highlight,
@@ -418,7 +437,7 @@ pub(crate) fn color_positions(
                 }
             }
             MatchKind::NovelWord { highlight } => {
-                style = novel_style(style, side, background).bold();
+                style = novel_style(style, side, background, theme).bold();
 
                 // Underline novel words inside comments in code, but
                 // don't apply it to every single line in plaintext.
@@ -431,7 +450,7 @@ pub(crate) fn color_positions(
                 }
             }
             MatchKind::UnchangedPartOfNovelItem { highlight, .. } => {
-                style = novel_style(style, side, background);
+                style = novel_style(style, side, background, theme);
                 if syntax_highlight && matches!(highlight, TokenKind::Atom(AtomKind::Comment)) {
                     style = style.italic();
                 }
@@ -449,9 +468,10 @@ pub(crate) fn apply_colors(
     syntax_highlight: bool,
     file_format: &FileFormat,
     background: BackgroundColor,
+    theme: ColorTheme,
     mps: &[MatchedPos],
 ) -> Vec<String> {
-    let styles = color_positions(side, background, syntax_highlight, file_format, mps);
+    let styles = color_positions(side, background, theme, syntax_highlight, file_format, mps);
     let lines = split_on_newlines(s).collect::<Vec<_>>();
     style_lines(&lines, &styles)
 }
@@ -523,7 +543,13 @@ pub(crate) fn apply_line_number_color(
             // For changed lines, show the line number as red/green
             // and bold. This works well for syntactic diffs, where
             // most content is not bold.
-            style = novel_style(style, side, display_options.background_color).bold();
+            style = novel_style(
+                style,
+                side,
+                display_options.background_color,
+                display_options.color_theme,
+            )
+            .bold();
         } else {
             // For unchanged lines, dim the line numbers so it's
             // clearly separate from the content.
